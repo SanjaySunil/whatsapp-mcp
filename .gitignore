@@ -1,0 +1,13 @@
+# build output
+/wa-mcp
+*.exe
+
+# local data never belongs in the repo
+*.db
+*.db-shm
+*.db-wal
+token
+config.json
+media/
+
+.DS_Store
