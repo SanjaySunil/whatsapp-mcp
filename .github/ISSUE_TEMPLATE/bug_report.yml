@@ -1,28 +1,21 @@
 name: Bug report
-description: Something isn't working
+description: Something's broken
 labels: [bug]
 body:
   - type: textarea
     id: what
     attributes:
       label: What happened?
-      description: What did you do, what did you expect, and what happened instead?
     validations:
       required: true
   - type: textarea
-    id: status
+    id: details
     attributes:
-      label: Output of `whatsapp-mcp status`
-      description: Remove your phone number before posting.
-      render: text
-  - type: textarea
-    id: log
-    attributes:
-      label: Relevant log lines
-      description: From ~/Library/Logs/whatsapp-mcp.log. Remove phone numbers and message text.
+      label: Output of `whatsapp-mcp status` and anything useful from the log
+      description: Please strip out your phone number and any message text first.
       render: text
   - type: input
     id: env
     attributes:
-      label: macOS version, Mac type, and AI app
-      placeholder: macOS 26.1, M3, Claude Desktop
+      label: OS and which AI app
+      placeholder: macOS 26 / Ubuntu 24.04 / Windows 11, Claude Desktop

@@ -1,9 +1,5 @@
 # Security
 
-whatsapp-mcp holds the keys to a WhatsApp account and a full message archive, so security reports matter.
+This holds the keys to someone's WhatsApp and their whole message history, so please report security issues privately through GitHub (Security tab > Report a vulnerability) rather than in a public issue. I'll get back to you within a week.
 
-Please report vulnerabilities privately through GitHub: **Security → Report a vulnerability** on this repository. Don't open a public issue.
-
-Include what you found, how to reproduce it, and what an attacker could do with it. You'll get a reply within a week.
-
-In scope: anything that lets another local program, a web page, or a message sender read the archive, use the session, or send messages without the user's approval.
+I'm most interested in anything that lets another program on the machine, a web page, or someone messaging you read the archive, use the session, or send messages without approval.

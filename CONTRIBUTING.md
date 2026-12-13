@@ -1,39 +1,20 @@
 # Contributing
 
-Thanks for helping. Bug reports, fixes and new features are all welcome.
-
-## Getting set up
-
-You need Go 1.27+ on macOS, Linux or Windows. No C compiler is needed.
+You just need Go 1.27+. Build and swap it in for your installed copy:
 
 ```bash
-git clone https://github.com/SanjaySunil/whatsapp-mcp && cd whatsapp-mcp
-go build -o ~/.local/bin/whatsapp-mcp .
-whatsapp-mcp restart   # restart the background service on the new build
+go build -o ~/.local/bin/whatsapp-mcp . && whatsapp-mcp restart
 ```
 
-To try a build without touching your real session, point it at another folder and port:
+To mess around without touching your real session, give it its own folder and port:
 
 ```bash
 mkdir -p /tmp/wa-dev && echo '{"listen":"127.0.0.1:47999"}' > /tmp/wa-dev/config.json
 WHATSAPP_MCP_DIR=/tmp/wa-dev go run . daemon
 ```
 
-## Before you open a pull request
+Before opening a PR, run `gofmt`, `go vet ./...` (also with `GOOS=windows` and `GOOS=linux`, since some files are platform specific) and staticcheck. CI does the same and boots the daemon on macOS, Linux and Windows.
 
-```bash
-gofmt -l .          # should print nothing
-go vet ./...
-GOOS=windows go vet ./... && GOOS=linux go vet ./...   # platform-specific files
-go run honnef.co/go/tools/cmd/staticcheck@latest ./...
-```
+A few things I won't merge: anything that sends without going through a draft, skips the rate limits or works in read-only mode; bulk messaging or scraping; anything that listens on more than localhost.
 
-CI runs the same checks, and starts the daemon on real macOS, Linux and Windows machines.
-
-## Ground rules for features
-
-- **Safety first.** Anything that reaches another person must go through a draft that the user approves, count toward the sending limits, and stay off in `read_only` mode.
-- **No bulk messaging.** Features for mass sending, scraping other people's data or getting around WhatsApp's limits won't be merged.
-- **Keep it local.** The service must only listen on loopback and keep data on the user's machine.
-
-Good places to start: poll results, group admin tools, and tests.
+If you're looking for something to do: poll results, group admin tools, and tests are all missing.
