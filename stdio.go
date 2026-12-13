@@ -43,7 +43,7 @@ func connectDaemon(ctx context.Context, cfg Config) (*mcp.ClientSession, error) 
 func runStdio(ctx context.Context, cfg Config) error {
 	// Read the tool list from a local, unconnected copy of the server so
 	// Claude sees every tool even if the daemon is down right now.
-	local := newServer(nil)
+	local := newServer(nil, cfg)
 	ct, st := mcp.NewInMemoryTransports()
 	if _, err := local.Connect(ctx, st, nil); err != nil {
 		return err
@@ -93,7 +93,7 @@ func runStdio(ctx context.Context, cfg Config) error {
 		return nil, fmt.Errorf("unreachable")
 	}
 
-	instructions := serverInstructions
+	instructions := instructionsFor(cfg)
 	proxy := mcp.NewServer(&mcp.Implementation{Name: "whatsapp", Title: "WhatsApp", Version: version},
 		&mcp.ServerOptions{Instructions: instructions})
 	for _, t := range tools.Tools {

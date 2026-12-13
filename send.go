@@ -111,6 +111,9 @@ func (c *Core) isKnownChat(ctx context.Context, j types.JID) bool {
 // preflight checks the limits that would block a send. It runs when the
 // draft is made (so you hear about it early) and again right before sending.
 func (c *Core) preflight(ctx context.Context, d *Draft) error {
+	if c.cfg.ReadOnly {
+		return fmt.Errorf("sending is turned off (read_only in config.json)")
+	}
 	st, detail := c.getState()
 	c.mu.Lock()
 	banUntil := c.banUntil

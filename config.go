@@ -16,6 +16,10 @@ import (
 type Config struct {
 	Listen string `json:"listen"`
 
+	// ReadOnly turns off everything that reaches another person: drafts,
+	// sending, reactions, edits, deletes and read receipts. On by default.
+	ReadOnly bool `json:"read_only"`
+
 	// Pacing and volume limits for anything that reaches another person.
 	MinSecondsBetweenSends       int  `json:"min_seconds_between_sends"`
 	MaxSendsPerHour              int  `json:"max_sends_per_hour"`
@@ -32,6 +36,7 @@ type Config struct {
 func defaultConfig() Config {
 	return Config{
 		Listen:                       "127.0.0.1:47823",
+		ReadOnly:                     true,
 		MinSecondsBetweenSends:       8,
 		MaxSendsPerHour:              30,
 		MaxSendsPerDay:               120,

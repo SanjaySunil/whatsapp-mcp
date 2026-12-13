@@ -119,7 +119,7 @@ func runDaemon(ctx context.Context, cfg Config) error {
 	}
 	go c.maintenance(ctx)
 
-	srv := newServer(c)
+	srv := newServer(c, cfg)
 	h := mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return srv }, nil)
 	host, port, _ := net.SplitHostPort(cfg.Listen)
 	mux := http.NewServeMux()

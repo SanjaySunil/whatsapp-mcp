@@ -69,11 +69,23 @@ wa-mcp logout                        unlink this device
 go build -o ~/.local/bin/wa-mcp . && launchctl kickstart -k gui/$(id -u)/com.wa-mcp.daemon
 ```
 
+## Read-only mode (the default)
+
+Out of the box, wa-mcp only reads. `read_only` is `true` in `config.json`, and the server doesn't offer any tool that reaches another person: no drafts, sending, reactions, edits, deletes or read receipts (blue ticks). Claude can still read, search, open media and transcribe voice notes, and can write replies for you to send from your phone.
+
+Reading is the lowest-risk way to use an unofficial client, since WhatsApp's spam detection mostly looks at what you send. It isn't risk-free (see the warning at the top).
+
+To turn sending on, set `"read_only": false` in `~/Library/Application Support/wa-mcp/config.json`, then restart the service and your Claude app:
+
+```bash
+launchctl kickstart -k gui/$(id -u)/com.wa-mcp.daemon
+```
+
 ## Tools
 
 - **Read:** `whatsapp_status`, `list_chats`, `get_messages`, `search_messages`, `search_contacts`, `get_group_info`, `get_media` (images, files, and voice notes transcribed with local whisper), `fetch_older_messages`
-- **Outgoing:** `draft_message` (text, replies, files), `draft_reaction`, `draft_edit`, `draft_delete`, then `send_draft` after you approve. `discard_draft` throws a draft away.
-- **Read receipts:** `mark_read` sends blue ticks, so Claude uses it only when asked.
+- **Outgoing (only when `read_only` is off):** `draft_message` (text, replies, files), `draft_reaction`, `draft_edit`, `draft_delete`, then `send_draft` after you approve. `discard_draft` throws a draft away.
+- **Read receipts (only when `read_only` is off):** `mark_read` sends blue ticks, so Claude uses it only when asked.
 
 ### About approval
 
@@ -85,6 +97,7 @@ Attachments are read from the path in the draft when it's sent, so the preview s
 
 | Setting | Default |
 |---|---|
+| `read_only` | `true`: no sending tools at all |
 | `min_seconds_between_sends` | 8, plus random jitter and a typing indicator |
 | `max_sends_per_hour` / `max_sends_per_day` | 30 / 120 |
 | `max_new_chats_per_day` | 5 (people you've never chatted with) |

@@ -25,6 +25,19 @@ Sending: nothing goes out without the user's approval. Every outgoing action (me
 2. Show the user the preview word for word and ask them to approve it. Only call send_draft after they clearly say yes in their own words. If they ask for changes, discard the draft, make a new one and show it again.
 Never send to several people in a row without the user approving each one, and never bulk-message. The server enforces pacing and daily limits to protect the account from being banned; if a limit is hit, tell the user rather than trying to work around it.`
 
+const readOnlyInstructions = `WhatsApp for the user's own account, in read-only mode.
+
+Use list_chats, get_messages, search_messages, search_contacts, get_group_info, get_media and fetch_older_messages freely. A chat can be named by a contact or group name, a phone number in any format, or a JID; if a name is ambiguous you get candidates, so ask the user or pass the JID.
+
+Sending is turned off: this server cannot send messages, reactions, edits, deletes or read receipts. If the user wants to reply, write the text for them to send from their phone. Reading here never marks messages as read.`
+
+func instructionsFor(cfg Config) string {
+	if cfg.ReadOnly {
+		return readOnlyInstructions
+	}
+	return serverInstructions
+}
+
 func boolp(b bool) *bool { return &b }
 
 // addTool registers a tool with crash protection and a "linked yet?" check,
@@ -228,9 +241,10 @@ func (c *Core) draftPreview(ctx context.Context, d *Draft, warnings []string) st
 
 // newServer builds the MCP server. In the stdio launcher, c is nil and the
 // server is only used to read the tool list; calls go to the daemon.
-func newServer(c *Core) *mcp.Server {
+// In read-only mode the tools that reach other people are never registered.
+func newServer(c *Core, cfg Config) *mcp.Server {
 	s := mcp.NewServer(&mcp.Implementation{Name: "whatsapp", Title: "WhatsApp", Version: version},
-		&mcp.ServerOptions{Instructions: serverInstructions})
+		&mcp.ServerOptions{Instructions: instructionsFor(cfg)})
 
 	type none struct{}
 	addTool(s, &mcp.Tool{Name: "whatsapp_status", Annotations: readOnly,
@@ -250,6 +264,9 @@ func newServer(c *Core) *mcp.Server {
 			chats, _ := c.db.listChats(100000)
 			fmt.Fprintf(&b, "Stored: %d messages in %d chats\n", c.db.countMessages(""), len(chats))
 			now := time.Now()
+			if c.cfg.ReadOnly {
+				b.WriteString("Sending: off (read_only is on in config.json)\n")
+			}
 			fmt.Fprintf(&b, "Sends: %d/%d this hour, %d/%d in 24h, new people today %d/%d\n",
 				c.db.sendsSince(now.Add(-time.Hour)), c.cfg.MaxSendsPerHour,
 				c.db.sendsSince(now.Add(-24*time.Hour)), c.cfg.MaxSendsPerDay,
@@ -541,6 +558,10 @@ func newServer(c *Core) *mcp.Server {
 			}
 			return ok("Asked the phone, nothing arrived yet. Your phone may be offline, or there's no older history. It may still arrive in a minute.")
 		}, c)
+
+	if cfg.ReadOnly {
+		return s
+	}
 
 	addTool(s, &mcp.Tool{Name: "mark_read", Annotations: &mcp.ToolAnnotations{OpenWorldHint: boolp(true)},
 		Description: "Mark a chat as read. This sends read receipts (blue ticks) that the other person can see, so only do it when the user asks."},
