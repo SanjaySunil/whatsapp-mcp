@@ -53,5 +53,8 @@ jobs:
           $BIN status | tee status.txt
           grep -q "not linked yet" status.txt
           grep -q "Sending: off" status.txt
-          if $BIN daemon 2>&1 | grep -q "already holds"; then echo "lock ok"; else echo "second daemon was not refused"; exit 1; fi
+          # A second daemon must refuse (and exit non-zero) while the first holds the lock.
+          out=$($BIN daemon 2>&1 || true)
+          echo "$out"
+          echo "$out" | grep -q "already holds"
           cat daemon.log
