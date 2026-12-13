@@ -1,16 +1,32 @@
 # wa-mcp
 
-A WhatsApp MCP server for Claude, on your own WhatsApp account (linked device, via whatsmeow).
+A WhatsApp MCP server for Claude, on your own WhatsApp account (linked device, via [whatsmeow](https://github.com/tulir/whatsmeow)).
+
+> **Unofficial.** This project is not affiliated with, endorsed by, or supported by WhatsApp or Meta. It connects as a linked device using a reverse-engineered protocol, which WhatsApp's terms don't allow. Using it can get your number temporarily or permanently banned. The sending limits below lower that risk; they can't remove it. Use it on your own account, at your own risk.
+
+**macOS only.** The background service uses launchd and macOS folders (`~/Library/...`). Linux and Windows aren't supported yet.
 
 ## Install
 
-Requires Go and a C compiler (Xcode command line tools). Voice transcription needs `ffmpeg` and `whisper-cpp` from Homebrew, plus a ggml whisper model.
+Requires Go 1.27+ and a C compiler (`xcode-select --install`).
 
 ```bash
-go install github.com/SanjaySunil/wa-mcp@latest   # or: go build -o ~/.local/bin/wa-mcp .
-wa-mcp pair        # scan the QR code with your phone
-wa-mcp install     # keep it connected in the background
+GOBIN=~/.local/bin go install github.com/SanjaySunil/wa-mcp@latest   # or, from a clone: go build -o ~/.local/bin/wa-mcp .
+~/.local/bin/wa-mcp pair        # scan the QR code with your phone
+~/.local/bin/wa-mcp install     # keep it connected in the background
 ```
+
+### Voice note transcription (optional)
+
+Voice notes are transcribed on your Mac with whisper.cpp; nothing is uploaded. Install the tools and a model:
+
+```bash
+brew install ffmpeg whisper-cpp
+curl -L -o ~/Library/Application\ Support/wa-mcp/whisper-model.bin \
+  https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base.bin
+```
+
+`ggml-base.bin` (~150 MB) is a good default. For better accuracy use `ggml-small.bin`, or point `whisper_model` in `config.json` at any ggml model file. Without a model, everything else still works and `get_media` just skips the transcript.
 
 Add it to Claude Code:
 
@@ -59,6 +75,12 @@ go build -o ~/.local/bin/wa-mcp . && launchctl kickstart -k gui/$(id -u)/com.wa-
 - **Outgoing:** `draft_message` (text, replies, files), `draft_reaction`, `draft_edit`, `draft_delete`, then `send_draft` after you approve. `discard_draft` throws a draft away.
 - **Read receipts:** `mark_read` sends blue ticks, so Claude uses it only when asked.
 
+### About approval
+
+Nothing is sent by a `draft_*` tool, and the server tells Claude to show you each draft and wait for your yes before calling `send_draft`. The server itself can't tell whether you actually approved: that step relies on the client following those instructions. If your MCP client is set to run tools without asking (an "always allow" or auto-approve setting for `send_draft`), messages can go out without you seeing them. Keep `send_draft` on manual approval.
+
+Attachments are read from the path in the draft when it's sent, so the preview shows that path. Check it before approving.
+
 ## Ban-safety limits (`config.json`)
 
 | Setting | Default |
@@ -71,6 +93,10 @@ go build -o ~/.local/bin/wa-mcp . && launchctl kickstart -k gui/$(id -u)/com.wa-
 | `whisper_model` | path to a ggml whisper model |
 
 Other protections:
-- Sending stops automatically if WhatsApp reports a temporary ban.
+- Sending stops automatically if WhatsApp reports a temporary ban, and stays off until the ban ends.
 - Your presence stays "unavailable", so your phone keeps getting notifications.
 - Only one process can hold the session at a time.
+
+## License
+
+MIT, see [LICENSE](LICENSE). whatsmeow is licensed separately under MPL-2.0.

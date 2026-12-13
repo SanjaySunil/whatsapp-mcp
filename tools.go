@@ -4,8 +4,8 @@ import (
 	"context"
 	"fmt"
 	"log"
-	"runtime/debug"
 	"os"
+	"runtime/debug"
 	"strings"
 	"time"
 
@@ -45,9 +45,9 @@ func addTool[In any](s *mcp.Server, t *mcp.Tool, h mcp.ToolHandlerFor[In, any], 
 }
 
 var (
-	readOnly    = &mcp.ToolAnnotations{ReadOnlyHint: true, OpenWorldHint: boolp(false)}
-	draftOnly   = &mcp.ToolAnnotations{ReadOnlyHint: false, DestructiveHint: boolp(false), OpenWorldHint: boolp(false)}
-	outward     = &mcp.ToolAnnotations{ReadOnlyHint: false, DestructiveHint: boolp(true), OpenWorldHint: boolp(true)}
+	readOnly  = &mcp.ToolAnnotations{ReadOnlyHint: true, OpenWorldHint: boolp(false)}
+	draftOnly = &mcp.ToolAnnotations{ReadOnlyHint: false, DestructiveHint: boolp(false), OpenWorldHint: boolp(false)}
+	outward   = &mcp.ToolAnnotations{ReadOnlyHint: false, DestructiveHint: boolp(true), OpenWorldHint: boolp(true)}
 )
 
 func text(s string) *mcp.CallToolResult {
@@ -152,7 +152,7 @@ func (c *Core) formatMessages(ctx context.Context, ms []MsgRow, showChat bool) s
 			if m.Transcript != "" {
 				att += " transcript: \"" + m.Transcript + "\""
 			}
-			if body != "" && !strings.HasPrefix(body, strings.Title(m.Kind)) {
+			if body != "" && !strings.HasPrefix(body, titleCase(m.Kind)) {
 				body = att + " " + body
 			} else if body == "" {
 				body = att
@@ -738,4 +738,12 @@ func newServer(c *Core) *mcp.Server {
 		}, c)
 
 	return s
+}
+
+// titleCase upper-cases the first letter of an ASCII word ("image" -> "Image").
+func titleCase(s string) string {
+	if s == "" {
+		return s
+	}
+	return strings.ToUpper(s[:1]) + s[1:]
 }

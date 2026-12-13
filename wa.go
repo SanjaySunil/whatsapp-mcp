@@ -4,9 +4,9 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"os"
 	"strings"
 	"sync"
-	"sync/atomic"
 	"time"
 
 	"go.mau.fi/whatsmeow"
@@ -21,12 +21,12 @@ import (
 )
 
 // Core owns the one and only WhatsApp connection. Exactly one process may
-// hold it at a time (see lock.go): two clients on the same session are a
+// hold it at a time (see lock in main.go): two clients on the same session are a
 // classic cause of disconnect loops and of WhatsApp flagging the device.
 type Core struct {
-	cfg   Config
-	cli   *whatsmeow.Client
-	db    *Store
+	cfg    Config
+	cli    *whatsmeow.Client
+	db     *Store
 	drafts *Drafts
 
 	sendMu sync.Mutex
@@ -42,8 +42,6 @@ type Core struct {
 	onDemandMsgs  int
 	contactsCache []contactEntry
 	contactsAt    time.Time
-
-	historyWaiters atomic.Int64
 }
 
 func newCore(ctx context.Context, cfg Config) (*Core, error) {
@@ -75,6 +73,11 @@ func newCore(ctx context.Context, cfg Config) (*Core, error) {
 	cli.AutomaticMessageRerequestFromPhone = true
 
 	c := &Core{cfg: cfg, cli: cli, db: db, drafts: newDrafts(), state: "disconnected"}
+	if b, err := os.ReadFile(pathIn("ban_until")); err == nil {
+		if t, err := time.Parse(time.RFC3339, strings.TrimSpace(string(b))); err == nil {
+			c.banUntil = t
+		}
+	}
 	cli.AddEventHandler(c.onEvent)
 	return c, nil
 }
@@ -115,9 +118,14 @@ func (c *Core) onEvent(evt any) {
 	case *events.LoggedOut:
 		c.setState("logged_out", fmt.Sprintf("unlinked by phone (reason %v). Run: wa-mcp pair", e.Reason))
 	case *events.TemporaryBan:
+		until := time.Now().Add(e.Expire)
 		c.mu.Lock()
-		c.banUntil = time.Now().Add(e.Expire)
+		c.banUntil = until
 		c.mu.Unlock()
+		// Keep it across restarts, so a relaunched daemon doesn't start sending again early.
+		if err := os.WriteFile(pathIn("ban_until"), []byte(until.Format(time.RFC3339)), 0o600); err != nil {
+			log.Printf("save ban time: %v", err)
+		}
 		c.setState("banned", e.String())
 	case *events.ConnectFailure:
 		c.setState("disconnected", fmt.Sprintf("connect failure: %v %s", e.Reason, e.Message))

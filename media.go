@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"go.mau.fi/whatsmeow"
 	"go.mau.fi/whatsmeow/proto/waE2E"
 	"google.golang.org/protobuf/proto"
 )
@@ -42,7 +43,11 @@ func (c *Core) downloadMedia(ctx context.Context, chat, id string) (string, *Msg
 	if err := proto.Unmarshal(raw, m); err != nil {
 		return "", row, err
 	}
-	data, err := c.cli.DownloadAny(ctx, m)
+	dm := downloadable(m)
+	if dm == nil {
+		return "", row, fmt.Errorf("message %s has no downloadable attachment", id)
+	}
+	data, err := c.cli.Download(ctx, dm)
 	if err != nil {
 		return "", row, fmt.Errorf("download failed (WhatsApp deletes media from its servers after a while; if it's old, open it on your phone first): %w", err)
 	}
@@ -50,6 +55,23 @@ func (c *Core) downloadMedia(ctx context.Context, chat, id string) (string, *Msg
 		return "", row, err
 	}
 	return path, row, os.WriteFile(path, data, 0o600)
+}
+
+// downloadable picks the attachment out of a message.
+func downloadable(m *waE2E.Message) whatsmeow.DownloadableMessage {
+	switch {
+	case m.GetImageMessage() != nil:
+		return m.GetImageMessage()
+	case m.GetVideoMessage() != nil:
+		return m.GetVideoMessage()
+	case m.GetAudioMessage() != nil:
+		return m.GetAudioMessage()
+	case m.GetDocumentMessage() != nil:
+		return m.GetDocumentMessage()
+	case m.GetStickerMessage() != nil:
+		return m.GetStickerMessage()
+	}
+	return nil
 }
 
 func safeName(s string) string {

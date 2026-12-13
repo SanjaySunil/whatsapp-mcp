@@ -160,27 +160,31 @@ func authMiddleware(tok, port string, next http.Handler) http.Handler {
 	})
 }
 
-func runPair(ctx context.Context, cfg Config, phone string) error {
+func runPair(ctx context.Context, cfg Config, phone string) (err error) {
 	wasRunning := agentLoaded()
 	if wasRunning {
 		fmt.Println("Stopping the background service while pairing…")
 		stopAgent()
 		time.Sleep(time.Second)
+		// If pairing fails or is cancelled, start the service again so
+		// WhatsApp isn't left disconnected.
+		defer func() {
+			if err != nil {
+				startAgent()
+			}
+		}()
 	}
 	lf, err := lock()
 	if err != nil {
 		return err
 	}
+	defer lf.Close() // runs before the restart above, so the service can take the lock
 	c, err := newCore(ctx, cfg)
 	if err != nil {
-		lf.Close()
 		return err
 	}
+	defer c.cli.Disconnect()
 	if c.cli.Store.ID != nil {
-		lf.Close()
-		if wasRunning {
-			startAgent()
-		}
 		return fmt.Errorf("already linked as +%s. Run `wa-mcp logout` first to link a different account", c.cli.Store.ID.User)
 	}
 

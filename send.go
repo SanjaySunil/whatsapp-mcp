@@ -112,6 +112,14 @@ func (c *Core) isKnownChat(ctx context.Context, j types.JID) bool {
 // draft is made (so you hear about it early) and again right before sending.
 func (c *Core) preflight(ctx context.Context, d *Draft) error {
 	st, detail := c.getState()
+	c.mu.Lock()
+	banUntil := c.banUntil
+	c.mu.Unlock()
+	// The state can flip back to "connected" on a reconnect while the ban
+	// is still running, so check the recorded end time as well.
+	if wait := time.Until(banUntil); wait > 0 {
+		return fmt.Errorf("sending is disabled: WhatsApp reported a temporary ban that ends in about %s. Wait it out; do not retry", wait.Round(time.Minute))
+	}
 	switch st {
 	case "banned":
 		return fmt.Errorf("sending is disabled: WhatsApp reported a temporary ban (%s). Wait it out; do not retry", detail)
