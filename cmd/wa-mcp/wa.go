@@ -52,14 +52,14 @@ func newCore(ctx context.Context, cfg Config) (*Core, error) {
 	// Identify honestly as a desktop companion and ask for full history,
 	// like WhatsApp Desktop does. A desktop companion gets a much fuller
 	// initial sync than a "web" one.
-	store.SetOSInfo("wa-mcp (Mac)", [3]uint32{1, 0, 0})
+	store.SetOSInfo("wa-mcp ("+osName()+")", [3]uint32{1, 0, 0})
 	store.DeviceProps.PlatformType = waCompanionReg.DeviceProps_DESKTOP.Enum()
 	store.DeviceProps.RequireFullSync = proto.Bool(true)
 	store.DeviceProps.HistorySyncConfig.FullSyncDaysLimit = proto.Uint32(3650)
 	store.DeviceProps.HistorySyncConfig.FullSyncSizeMbLimit = proto.Uint32(4096)
 
-	container, err := sqlstore.New(ctx, "sqlite3",
-		"file:"+pathIn("session.db")+"?_foreign_keys=on&_journal_mode=WAL&_busy_timeout=10000",
+	container, err := sqlstore.New(ctx, "sqlite",
+		sqliteDSN(pathIn("session.db"), "foreign_keys(1)", "journal_mode(WAL)", "busy_timeout(10000)"),
 		waLog.Stdout("store", "WARN", false))
 	if err != nil {
 		return nil, fmt.Errorf("open session store: %w", err)

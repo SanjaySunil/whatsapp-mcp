@@ -3,10 +3,12 @@ package main
 import (
 	"database/sql"
 	"fmt"
+	"net/url"
+	"path/filepath"
 	"strings"
 	"time"
 
-	_ "github.com/mattn/go-sqlite3"
+	_ "modernc.org/sqlite" // pure Go: no C compiler needed on any platform
 )
 
 // Store is our own message archive. whatsmeow keeps the encryption session
@@ -64,7 +66,7 @@ CREATE INDEX IF NOT EXISTS sends_ts ON sends(ts);
 `
 
 func openStore(path string) (*Store, error) {
-	db, err := sql.Open("sqlite3", "file:"+path+"?_journal_mode=WAL&_busy_timeout=10000&_synchronous=NORMAL")
+	db, err := sql.Open("sqlite", sqliteDSN(path, "journal_mode(WAL)", "busy_timeout(10000)", "synchronous(NORMAL)"))
 	if err != nil {
 		return nil, err
 	}
@@ -431,4 +433,20 @@ func b2i(b bool) int {
 func likeEscape(s string) string {
 	r := strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
 	return r.Replace(s)
+}
+
+// sqliteDSN builds a modernc.org/sqlite connection string. Pragmas apply to
+// every pooled connection, not just the first.
+func sqliteDSN(path string, pragmas ...string) string {
+	p := filepath.ToSlash(path)
+	if !strings.HasPrefix(p, "/") {
+		p = "/" + p // Windows: C:/x -> file:///C:/x
+	}
+	u := url.URL{Scheme: "file", Path: p}
+	q := url.Values{}
+	for _, p := range pragmas {
+		q.Add("_pragma", p)
+	}
+	u.RawQuery = q.Encode()
+	return u.String()
 }

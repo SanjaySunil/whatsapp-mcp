@@ -1,6 +1,6 @@
 name: Release
 
-# Push a tag like v1.0.0 to build a universal macOS binary and publish a release.
+# Push a tag like v1.0.0 to build binaries for every platform and publish a release.
 on:
   push:
     tags: ['v*']
@@ -11,21 +11,28 @@ permissions:
 jobs:
   release:
     runs-on: macos-latest
+    env:
+      CGO_ENABLED: '0'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
-      - name: Build universal binary
-        env:
-          CGO_ENABLED: '1'
+      - name: Build
         run: |
-          GOARCH=arm64 go build -trimpath -ldflags "-s -w" -o wa-mcp-arm64 .
-          GOARCH=amd64 CC="clang -arch x86_64" go build -trimpath -ldflags "-s -w" -o wa-mcp-amd64 .
-          lipo -create -output wa-mcp-macos wa-mcp-arm64 wa-mcp-amd64
-          codesign --force --sign - wa-mcp-macos
-          shasum -a 256 wa-mcp-macos > wa-mcp-macos.sha256
+          mkdir dist
+          b() { GOOS=$1 GOARCH=$2 go build -trimpath -ldflags "-s -w" -o "dist/$3" ./cmd/wa-mcp; }
+          b darwin arm64 mac-arm64
+          b darwin amd64 mac-amd64
+          lipo -create -output dist/wa-mcp-macos dist/mac-arm64 dist/mac-amd64
+          codesign --force --sign - dist/wa-mcp-macos
+          rm dist/mac-*
+          b linux amd64 wa-mcp-linux-amd64
+          b linux arm64 wa-mcp-linux-arm64
+          b windows amd64 wa-mcp-windows-amd64.exe
+          b windows arm64 wa-mcp-windows-arm64.exe
+          cd dist && shasum -a 256 * > checksums.txt && cat checksums.txt
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" wa-mcp-macos wa-mcp-macos.sha256 --title "$GITHUB_REF_NAME" --generate-notes
+        run: gh release create "$GITHUB_REF_NAME" dist/* --title "$GITHUB_REF_NAME" --generate-notes

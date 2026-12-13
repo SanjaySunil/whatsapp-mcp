@@ -5,13 +5,13 @@
 **A safe-by-default WhatsApp MCP server for Claude and other AI assistants. One command: `wa-mcp`.**
 
 Read, search and summarise your own WhatsApp chats from Claude Desktop, Claude Code, Cursor or any MCP client.
-Voice notes are transcribed on your Mac. Read-only out of the box. Nothing is ever sent without your approval.
+Runs on macOS, Linux and Windows. Voice notes are transcribed locally. Read-only out of the box. Nothing is ever sent without your approval.
 
 [![CI](https://github.com/SanjaySunil/whatsapp-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/SanjaySunil/whatsapp-mcp/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/SanjaySunil/whatsapp-mcp)](https://github.com/SanjaySunil/whatsapp-mcp/releases/latest)
 [![Go Report Card](https://goreportcard.com/badge/github.com/SanjaySunil/whatsapp-mcp)](https://goreportcard.com/report/github.com/SanjaySunil/whatsapp-mcp)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-![macOS](https://img.shields.io/badge/platform-macOS-lightgrey)
+![Platforms](https://img.shields.io/badge/platform-macOS%20%7C%20Linux%20%7C%20Windows-lightgrey)
 
 <img src="docs/social-preview.png" alt="whatsapp-mcp: ask Claude what you missed in a WhatsApp group" width="720">
 
@@ -34,54 +34,88 @@ Once it's connected, talk to Claude about your WhatsApp like you'd ask an assist
 - **Read-only by default.** Out of the box the server has no tool that can message anyone. Turn sending on only if you want it.
 - **Approve before anything sends.** With sending on, every message, reaction, edit and delete is a draft first. Claude shows you the exact preview and sends only after you say yes.
 - **Limits that guard against bans.** Pacing with a typing indicator, hourly and daily caps, a tight cap on messaging new people, a block on sending identical texts to many chats, and an automatic stop if WhatsApp issues a temporary ban.
-- **Private voice note transcription.** Voice notes are turned into text on your Mac with whisper.cpp. The audio is never uploaded.
+- **Private voice note transcription.** Voice notes are turned into text on your own computer with whisper.cpp. The audio is never uploaded.
 - **Your whole history, searchable.** It pulls your chat history from your phone into a local SQLite archive and keeps it in sync, including edits, deletes and reactions. Older messages can be fetched on demand.
-- **One binary, one connection.** A single Go program with no Python, Node or Docker. A small background service holds the only WhatsApp connection, so every Claude window shares it without fighting over the session.
+- **One binary, one connection.** A single Go program for macOS, Linux and Windows, with no Python, Node, Docker or C compiler needed. A small background service holds the only WhatsApp connection, so every Claude window shares it without fighting over the session.
 - **Local only.** The service listens on `127.0.0.1` with a random token, and blocks DNS-rebinding attempts from web pages.
 
 ## Quick start
 
-**1. Install** (macOS, Apple Silicon or Intel):
+### 1. Install
+
+**macOS** (Apple Silicon or Intel):
 
 ```bash
 mkdir -p ~/.local/bin && curl -fsSL -o ~/.local/bin/wa-mcp https://github.com/SanjaySunil/whatsapp-mcp/releases/latest/download/wa-mcp-macos && chmod +x ~/.local/bin/wa-mcp
 ```
 
-Or build from source (needs Go 1.27+ and `xcode-select --install`):
+**Linux** (use `wa-mcp-linux-arm64` on ARM, such as a Raspberry Pi):
 
 ```bash
-GOBIN=~/.local/bin go install github.com/SanjaySunil/whatsapp-mcp@latest
+mkdir -p ~/.local/bin && curl -fsSL -o ~/.local/bin/wa-mcp https://github.com/SanjaySunil/whatsapp-mcp/releases/latest/download/wa-mcp-linux-amd64 && chmod +x ~/.local/bin/wa-mcp
 ```
 
-**2. Link your WhatsApp** and start the background service:
+**Windows** (PowerShell; use `wa-mcp-windows-arm64.exe` on ARM):
+
+```powershell
+$d = "$env:LOCALAPPDATA\Programs\wa-mcp"; New-Item -ItemType Directory -Force $d | Out-Null
+Invoke-WebRequest https://github.com/SanjaySunil/whatsapp-mcp/releases/latest/download/wa-mcp-windows-amd64.exe -OutFile "$d\wa-mcp.exe"
+```
+
+**From source**, on any platform with Go 1.27+:
 
 ```bash
-~/.local/bin/wa-mcp pair        # scan the QR code: WhatsApp → Settings → Linked devices
-~/.local/bin/wa-mcp install     # keep it connected in the background
+go install github.com/SanjaySunil/whatsapp-mcp/cmd/wa-mcp@latest   # installs to ~/go/bin
 ```
 
-**3. Add it to your AI app.**
+### 2. Link your WhatsApp and start the background service
 
-Claude Code:
+```bash
+wa-mcp pair        # scan the QR code: WhatsApp → Settings → Linked devices
+wa-mcp install     # keep it connected in the background, starting at login
+```
+
+Use the full path if the folder isn't on your PATH: `~/.local/bin/wa-mcp` on macOS and Linux, or `& "$env:LOCALAPPDATA\Programs\wa-mcp\wa-mcp.exe"` in PowerShell.
+
+| | Background service | Data folder | Log |
+|---|---|---|---|
+| macOS | launchd user agent | `~/Library/Application Support/wa-mcp` | `~/Library/Logs/wa-mcp.log` |
+| Linux | systemd user service | `~/.config/wa-mcp` | `wa-mcp.log` in the data folder |
+| Windows | runs at login, hidden (no admin needed) | `%AppData%\wa-mcp` | `wa-mcp.log` in the data folder |
+
+On a Linux server you don't stay logged in to, run `loginctl enable-linger $USER` so the service keeps running. Without systemd, run `wa-mcp daemon` under your own process manager.
+
+### 3. Add it to your AI app
+
+Claude Code (any platform):
 
 ```bash
 claude mcp add -s user whatsapp -- ~/.local/bin/wa-mcp stdio
 ```
 
-Claude Desktop (`~/Library/Application Support/Claude/claude_desktop_config.json`), Cursor (`~/.cursor/mcp.json`) and most other MCP clients take the same shape:
+Claude Desktop, Cursor and most other MCP clients take the same JSON, with the full path to `wa-mcp`:
 
 ```json
 { "mcpServers": { "whatsapp": { "command": "/Users/YOU/.local/bin/wa-mcp", "args": ["stdio"] } } }
 ```
 
+- Claude Desktop config: `~/Library/Application Support/Claude/claude_desktop_config.json` (macOS) or `%AppData%\Claude\claude_desktop_config.json` (Windows)
+- Cursor config: `~/.cursor/mcp.json`
+- On Windows, the command is `C:\\Users\\YOU\\AppData\\Local\\Programs\\wa-mcp\\wa-mcp.exe` (double backslashes in JSON)
+
 Restart the app, then ask: "What's new on WhatsApp?"
 
 ### Voice note transcription (optional)
 
-Install the tools and a model:
+Install [ffmpeg](https://ffmpeg.org) and [whisper.cpp](https://github.com/ggml-org/whisper.cpp) so `ffmpeg` and `whisper-cli` are on your PATH:
+
+- macOS: `brew install ffmpeg whisper-cpp`
+- Linux: ffmpeg from your package manager; whisper.cpp from your package manager, Homebrew, or built from source
+- Windows: `winget install ffmpeg`, plus a [whisper.cpp release](https://github.com/ggml-org/whisper.cpp/releases)
+
+Then download a model to `whisper-model.bin` in the data folder, for example on macOS:
 
 ```bash
-brew install ffmpeg whisper-cpp
 curl -L -o ~/Library/Application\ Support/wa-mcp/whisper-model.bin \
   https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base.bin
 ```
@@ -94,10 +128,10 @@ Out of the box, wa-mcp only reads. `read_only` is `true` in `config.json`, and t
 
 Reading is the lowest-risk way to use an unofficial client, since WhatsApp's spam detection mostly looks at what you send. It isn't risk-free (see the warning at the top).
 
-To turn sending on, set `"read_only": false` in `~/Library/Application Support/wa-mcp/config.json`, then restart the service and your AI app:
+To turn sending on, set `"read_only": false` in `config.json` in the data folder, then restart the service and your AI app:
 
 ```bash
-launchctl kickstart -k gui/$(id -u)/com.wa-mcp.daemon
+wa-mcp restart
 ```
 
 ## Tools
@@ -141,26 +175,27 @@ Other protections:
 
 ## How it's put together
 
-- `wa-mcp daemon` is a background service (launchd, `com.wa-mcp.daemon`) that holds the only WhatsApp connection and keeps every message in a local SQLite archive. It serves MCP on `127.0.0.1:47823`, protected by a token.
+- `wa-mcp daemon` is the background service. It holds the only WhatsApp connection and keeps every message in a local SQLite archive. It serves MCP on `127.0.0.1:47823`, protected by a token.
 - `wa-mcp stdio` is what your AI app launches. It relays tool calls to the daemon, so every window shares one connection.
 
-Data lives in `~/Library/Application Support/wa-mcp/`:
+The data folder (see the table above) holds:
 - `session.db`: WhatsApp keys
 - `messages.db`: the message archive
 - `media/`: downloaded attachments
 - `config.json`: limits and settings
 - `token`: auth token between the launcher and the daemon
 
-The log is at `~/Library/Logs/wa-mcp.log`.
-
 ## Commands
 
 ```
 wa-mcp pair [--phone +15551234567]   link WhatsApp (QR code, or pairing code)
-wa-mcp install | uninstall           start/stop the background service
+wa-mcp install | uninstall           start/stop the background service at login
+wa-mcp restart                       restart it (after updating or editing config.json)
 wa-mcp status                        connection state and sending allowance
 wa-mcp logout                        unlink this device
 ```
+
+To update, download the new binary over the old one (or rerun `go install`), then run `wa-mcp restart`.
 
 ## FAQ
 
@@ -168,9 +203,9 @@ wa-mcp logout                        unlink this device
 
 **Will I get banned?** It's possible; see the warning at the top. Bans mostly follow spam-like sending: many messages, messaging strangers, identical texts. Read-only mode avoids sending entirely. If your number matters a lot, link a spare number instead.
 
-**Does my data leave my Mac?** Your archive, media and voice transcription stay on your Mac. The messages Claude reads in a conversation are sent to your AI provider as part of that conversation, like anything else you show it.
+**Does my data leave my computer?** Your archive, media and voice transcription stay on your computer. The messages Claude reads in a conversation are sent to your AI provider as part of that conversation, like anything else you show it.
 
-**Does it work on Linux or Windows?** Not yet. The WhatsApp side is cross-platform; the background service setup is macOS-specific. Contributions welcome.
+**Which platforms does it run on?** macOS (launchd), Linux (systemd) and Windows (10 and 11), on Intel/AMD and ARM. It's a single static binary, so it also runs on a home server or Raspberry Pi.
 
 **Does it work with clients other than Claude?** Yes, any MCP client that can launch a stdio server.
 

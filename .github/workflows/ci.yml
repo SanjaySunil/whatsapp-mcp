@@ -6,8 +6,8 @@ on:
   pull_request:
 
 jobs:
-  check:
-    runs-on: macos-latest
+  lint:
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
@@ -15,9 +15,43 @@ jobs:
           go-version-file: go.mod
       - name: gofmt
         run: test -z "$(gofmt -l .)" || (gofmt -l . && exit 1)
-      - name: vet
-        run: go vet ./...
-      - name: staticcheck
-        run: go run honnef.co/go/tools/cmd/staticcheck@latest ./...
-      - name: build
-        run: go build ./...
+      - name: vet and staticcheck (every OS)
+        run: |
+          go install honnef.co/go/tools/cmd/staticcheck@latest
+          for os in darwin linux windows; do
+            echo "== $os"
+            GOOS=$os go vet ./...
+            GOOS=$os staticcheck ./...
+          done
+
+  smoke:
+    # Start the daemon on a real machine of each OS and talk to it.
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    env:
+      CGO_ENABLED: '0'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Build
+        shell: bash
+        run: go build -o wa-mcp-test${{ runner.os == 'Windows' && '.exe' || '' }} ./cmd/wa-mcp
+      - name: Daemon starts and answers
+        shell: bash
+        run: |
+          export WA_MCP_DIR="$RUNNER_TEMP/wa mcp"
+          mkdir -p "$WA_MCP_DIR"
+          echo '{"listen":"127.0.0.1:47999"}' > "$WA_MCP_DIR/config.json"
+          BIN=./wa-mcp-test${{ runner.os == 'Windows' && '.exe' || '' }}
+          $BIN daemon > daemon.log 2>&1 &
+          sleep 5
+          $BIN status | tee status.txt
+          grep -q "not linked yet" status.txt
+          grep -q "Sending: off" status.txt
+          if $BIN daemon 2>&1 | grep -q "already holds"; then echo "lock ok"; else echo "second daemon was not refused"; exit 1; fi
+          cat daemon.log

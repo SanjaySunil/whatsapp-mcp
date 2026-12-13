@@ -10,9 +10,7 @@ import (
 	"net"
 	"net/http"
 	"os"
-	"os/exec"
 	"os/signal"
-	"path/filepath"
 	"strings"
 	"syscall"
 	"time"
@@ -26,8 +24,9 @@ import (
 const usage = `wa-mcp — WhatsApp MCP server
 
   wa-mcp pair [--phone +15551234567]   link your WhatsApp (QR code, or a pairing code with --phone)
-  wa-mcp install                       run the background service at login (launchd)
+  wa-mcp install                       run the background service at login
   wa-mcp uninstall                     stop and remove the background service
+  wa-mcp restart                       restart the background service (after updating or changing config.json)
   wa-mcp status                        show connection state
   wa-mcp logout                        unlink this device from WhatsApp
   wa-mcp daemon                        run the background service in the foreground
@@ -60,6 +59,10 @@ func main() {
 		err = installAgent()
 	case "uninstall":
 		err = uninstallAgent()
+	case "restart":
+		err = restartAgent()
+	case "start":
+		err = startAgent()
 	case "status":
 		err = runStatus(ctx, cfg)
 	case "logout":
@@ -74,25 +77,13 @@ func main() {
 	}
 }
 
-// lock makes sure only one process ever holds the WhatsApp session.
-func lock() (*os.File, error) {
-	f, err := os.OpenFile(pathIn("lock"), os.O_CREATE|os.O_RDWR, 0o600)
-	if err != nil {
-		return nil, err
-	}
-	if err := syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
-		f.Close()
-		return nil, errors.New("another wa-mcp process already holds the WhatsApp session (the background service?). Run `wa-mcp uninstall` first if you meant to replace it")
-	}
-	return f, nil
-}
-
 func runDaemon(ctx context.Context, cfg Config) error {
 	lf, err := lock()
 	if err != nil {
 		return err
 	}
 	defer lf.Close()
+	writePID()
 	tok, err := authToken()
 	if err != nil {
 		return err
@@ -199,7 +190,7 @@ func runPair(ctx context.Context, cfg Config, phone string) (err error) {
 		return err
 	}
 	if phone != "" {
-		code, err := c.cli.PairPhone(ctx, phone, true, whatsmeow.PairClientChrome, "Chrome (Mac OS)")
+		code, err := c.cli.PairPhone(ctx, phone, true, whatsmeow.PairClientChrome, "Chrome ("+osName()+")")
 		if err != nil {
 			return err
 		}
@@ -298,78 +289,5 @@ func runLogout(ctx context.Context, cfg Config) error {
 		c.cli.Store.Delete(ctx)
 	}
 	fmt.Println("Unlinked. Your stored messages are kept in", dataDir())
-	return nil
-}
-
-// ---- launchd ----
-
-const agentLabel = "com.wa-mcp.daemon"
-
-func plistPath() string {
-	home, _ := os.UserHomeDir()
-	return filepath.Join(home, "Library", "LaunchAgents", agentLabel+".plist")
-}
-
-func logPath() string {
-	home, _ := os.UserHomeDir()
-	return filepath.Join(home, "Library", "Logs", "wa-mcp.log")
-}
-
-func agentInstalled() bool { _, err := os.Stat(plistPath()); return err == nil }
-
-func agentLoaded() bool {
-	return exec.Command("launchctl", "print", fmt.Sprintf("gui/%d/%s", os.Getuid(), agentLabel)).Run() == nil
-}
-
-func stopAgent() {
-	exec.Command("launchctl", "bootout", fmt.Sprintf("gui/%d/%s", os.Getuid(), agentLabel)).Run()
-}
-
-func startAgent() error {
-	out, err := exec.Command("launchctl", "bootstrap", fmt.Sprintf("gui/%d", os.Getuid()), plistPath()).CombinedOutput()
-	if err != nil && !strings.Contains(string(out), "already") {
-		return fmt.Errorf("launchctl bootstrap: %v %s", err, out)
-	}
-	fmt.Println("Background service running. Logs:", logPath())
-	return nil
-}
-
-func installAgent() error {
-	exe, err := os.Executable()
-	if err != nil {
-		return err
-	}
-	exe, _ = filepath.EvalSymlinks(exe)
-	plist := fmt.Sprintf(`<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0">
-<dict>
-	<key>Label</key><string>%s</string>
-	<key>ProgramArguments</key><array><string>%s</string><string>daemon</string></array>
-	<key>RunAtLoad</key><true/>
-	<key>KeepAlive</key><true/>
-	<key>ThrottleInterval</key><integer>30</integer>
-	<key>ProcessType</key><string>Background</string>
-	<key>StandardOutPath</key><string>%s</string>
-	<key>StandardErrorPath</key><string>%s</string>
-</dict>
-</plist>
-`, agentLabel, exe, logPath(), logPath())
-	if err := os.MkdirAll(filepath.Dir(plistPath()), 0o755); err != nil {
-		return err
-	}
-	stopAgent()
-	if err := os.WriteFile(plistPath(), []byte(plist), 0o644); err != nil {
-		return err
-	}
-	return startAgent()
-}
-
-func uninstallAgent() error {
-	stopAgent()
-	if err := os.Remove(plistPath()); err != nil && !errors.Is(err, os.ErrNotExist) {
-		return err
-	}
-	fmt.Println("Background service removed. Your session and messages are still in", dataDir())
 	return nil
 }

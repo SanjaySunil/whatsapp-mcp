@@ -20,7 +20,7 @@ var extByMime = map[string]string{
 }
 
 // downloadMedia fetches and decrypts a message's attachment into
-// ~/Library/Application Support/wa-mcp/media and returns the file path.
+// the media folder inside the data folder and returns the file path.
 func (c *Core) downloadMedia(ctx context.Context, chat, id string) (string, *MsgRow, error) {
 	row, raw, err := c.db.getMessage(chat, id)
 	if err != nil {
@@ -101,28 +101,19 @@ func (c *Core) whisperModel() string {
 	return ""
 }
 
-// transcribe runs whisper.cpp locally, so voice notes never leave the Mac.
+// transcribe runs whisper.cpp locally, so voice notes never leave the computer.
 func (c *Core) transcribe(ctx context.Context, audioPath string) (string, error) {
 	model := c.whisperModel()
 	if model == "" {
 		return "", fmt.Errorf("no whisper model installed. Put a ggml model at %s (see README)", filepath.Join(dataDir(), "whisper-model.bin"))
 	}
-	whisper, err := exec.LookPath("whisper-cli")
-	if err != nil {
-		for _, p := range []string{"/opt/homebrew/bin/whisper-cli", "/usr/local/bin/whisper-cli"} {
-			if _, e := os.Stat(p); e == nil {
-				whisper, err = p, nil
-			}
-		}
-		if err != nil {
-			return "", fmt.Errorf("whisper-cli not found (brew install whisper-cpp)")
-		}
+	whisper := findTool("whisper-cli", "whisper-cpp")
+	if whisper == "" {
+		return "", fmt.Errorf("whisper-cli not found. Install whisper.cpp (macOS: brew install whisper-cpp) and make sure whisper-cli is on your PATH")
 	}
-	ffmpeg := "ffmpeg"
-	for _, p := range []string{"/opt/homebrew/bin/ffmpeg", "/usr/local/bin/ffmpeg"} {
-		if _, e := os.Stat(p); e == nil {
-			ffmpeg = p
-		}
+	ffmpeg := findTool("ffmpeg")
+	if ffmpeg == "" {
+		return "", fmt.Errorf("ffmpeg not found. Install it (macOS: brew install ffmpeg; Linux: your package manager; Windows: winget install ffmpeg)")
 	}
 	wav := audioPath + ".wav"
 	if out, err := exec.CommandContext(ctx, ffmpeg, "-y", "-loglevel", "error", "-i", audioPath, "-ar", "16000", "-ac", "1", wav).CombinedOutput(); err != nil {
@@ -154,4 +145,23 @@ func collapseRepeats(t string) string {
 		out = append(out, p)
 	}
 	return strings.TrimSpace(strings.Join(out, ""))
+}
+
+// findTool looks for a program on PATH, then in Homebrew's folders, which
+// aren't on PATH for background services started at login on macOS.
+func findTool(names ...string) string {
+	for _, n := range names {
+		if p, err := exec.LookPath(n); err == nil {
+			return p
+		}
+	}
+	for _, n := range names {
+		for _, dir := range []string{"/opt/homebrew/bin", "/usr/local/bin", "/home/linuxbrew/.linuxbrew/bin"} {
+			p := filepath.Join(dir, n)
+			if _, err := os.Stat(p); err == nil {
+				return p
+			}
+		}
+	}
+	return ""
 }

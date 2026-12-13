@@ -598,7 +598,7 @@ func newServer(c *Core, cfg Config) *mcp.Server {
 		Chat     string `json:"chat" jsonschema:"contact or group name, phone number with country code, or JID"`
 		Text     string `json:"text,omitempty" jsonschema:"message text (or the caption, when sending a file)"`
 		ReplyTo  string `json:"reply_to,omitempty" jsonschema:"message id to quote-reply to"`
-		FilePath string `json:"file_path,omitempty" jsonschema:"absolute path of a file on this Mac to attach (image, video, .ogg voice note, or any document)"`
+		FilePath string `json:"file_path,omitempty" jsonschema:"absolute path of a file on this computer to attach (image, video, .ogg voice note, or any document)"`
 	}
 	addTool(s, &mcp.Tool{Name: "draft_message", Annotations: draftOnly,
 		Description: "Prepare a message, reply or file to send. Does NOT send. Returns a preview to show the user; send it with send_draft only after the user approves."},

@@ -7,12 +7,13 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 )
 
 // Config holds the safety limits and local settings. It lives in
-// ~/Library/Application Support/wa-mcp/config.json and is created with
-// these defaults on first run.
+// config.json in the data folder (see dataDir) and is created with these
+// defaults on first run.
 type Config struct {
 	Listen string `json:"listen"`
 
@@ -51,8 +52,26 @@ func dataDir() string {
 	if d := os.Getenv("WA_MCP_DIR"); d != "" {
 		return d
 	}
-	home, _ := os.UserHomeDir()
-	return filepath.Join(home, "Library", "Application Support", "wa-mcp")
+	// macOS: ~/Library/Application Support/wa-mcp
+	// Linux: ~/.config/wa-mcp (or $XDG_CONFIG_HOME/wa-mcp)
+	// Windows: %AppData%\wa-mcp
+	base, err := os.UserConfigDir()
+	if err != nil {
+		home, _ := os.UserHomeDir()
+		base = home
+	}
+	return filepath.Join(base, "wa-mcp")
+}
+
+func osName() string {
+	switch runtime.GOOS {
+	case "darwin":
+		return "Mac OS"
+	case "windows":
+		return "Windows"
+	default:
+		return "Linux"
+	}
 }
 
 func pathIn(name string) string { return filepath.Join(dataDir(), name) }
