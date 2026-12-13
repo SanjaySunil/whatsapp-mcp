@@ -8,15 +8,15 @@ You need Go 1.27+ on macOS, Linux or Windows. No C compiler is needed.
 
 ```bash
 git clone https://github.com/SanjaySunil/whatsapp-mcp && cd whatsapp-mcp
-go build -o ~/.local/bin/wa-mcp ./cmd/wa-mcp
-wa-mcp restart   # restart the background service on the new build
+go build -o ~/.local/bin/whatsapp-mcp .
+whatsapp-mcp restart   # restart the background service on the new build
 ```
 
 To try a build without touching your real session, point it at another folder and port:
 
 ```bash
 mkdir -p /tmp/wa-dev && echo '{"listen":"127.0.0.1:47999"}' > /tmp/wa-dev/config.json
-WA_MCP_DIR=/tmp/wa-dev go run ./cmd/wa-mcp daemon
+WHATSAPP_MCP_DIR=/tmp/wa-dev go run . daemon
 ```
 
 ## Before you open a pull request

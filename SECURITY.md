@@ -1,6 +1,6 @@
 # Security
 
-wa-mcp holds the keys to a WhatsApp account and a full message archive, so security reports matter.
+whatsapp-mcp holds the keys to a WhatsApp account and a full message archive, so security reports matter.
 
 Please report vulnerabilities privately through GitHub: **Security → Report a vulnerability** on this repository. Don't open a public issue.
 

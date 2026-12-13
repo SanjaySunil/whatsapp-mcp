@@ -127,7 +127,7 @@ func (c *Core) preflight(ctx context.Context, d *Draft) error {
 	case "banned":
 		return fmt.Errorf("sending is disabled: WhatsApp reported a temporary ban (%s). Wait it out; do not retry", detail)
 	case "logged_out":
-		return fmt.Errorf("not linked to WhatsApp. Run: wa-mcp pair")
+		return fmt.Errorf("not linked to WhatsApp. Run: whatsapp-mcp pair")
 	}
 	now := time.Now()
 	if n := c.db.sendsSince(now.Add(-time.Hour)); n >= c.cfg.MaxSendsPerHour {

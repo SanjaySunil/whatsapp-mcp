@@ -21,9 +21,9 @@ import (
 // admin rights needed. The daemon runs hidden, with output in a log file.
 
 const runKey = `Software\Microsoft\Windows\CurrentVersion\Run`
-const runValue = "wa-mcp"
+const runValue = "whatsapp-mcp"
 
-func logPath() string { return pathIn("wa-mcp.log") }
+func logPath() string { return pathIn("whatsapp-mcp.log") }
 func pidPath() string { return pathIn("daemon.pid") }
 
 func agentInstalled() bool {
@@ -101,7 +101,7 @@ func startAgent() error {
 
 func restartAgent() error {
 	if !agentInstalled() && !agentLoaded() {
-		return errors.New("the background service isn't installed. Run: wa-mcp install")
+		return errors.New("the background service isn't installed. Run: whatsapp-mcp install")
 	}
 	stopAgent()
 	time.Sleep(time.Second)
@@ -109,6 +109,7 @@ func restartAgent() error {
 }
 
 func installAgent() error {
+	migrateLegacy()
 	exe, err := os.Executable()
 	if err != nil {
 		return err
@@ -141,3 +142,22 @@ func uninstallAgent() error {
 
 // writePID records the daemon's process id so stop/restart can find it.
 func writePID() { os.WriteFile(pidPath(), []byte(strconv.Itoa(os.Getpid())), 0o600) }
+
+// removeLegacyAgent stops and removes the v1.0.0 login entry ("wa-mcp").
+func removeLegacyAgent() {
+	if b, err := os.ReadFile(filepath.Join(legacyDataDir(), "daemon.pid")); err == nil {
+		if pid, err := strconv.Atoi(strings.TrimSpace(string(b))); err == nil {
+			if p, err := os.FindProcess(pid); err == nil {
+				p.Kill()
+				p.Wait()
+			}
+		}
+		os.Remove(filepath.Join(legacyDataDir(), "daemon.pid"))
+	}
+	if k, err := registry.OpenKey(registry.CURRENT_USER, runKey, registry.SET_VALUE); err == nil {
+		if k.DeleteValue("wa-mcp") == nil {
+			fmt.Println("Removed the old wa-mcp login entry.")
+		}
+		k.Close()
+	}
+}

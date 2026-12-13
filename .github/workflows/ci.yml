@@ -40,14 +40,14 @@ jobs:
           go-version-file: go.mod
       - name: Build
         shell: bash
-        run: go build -o wa-mcp-test${{ runner.os == 'Windows' && '.exe' || '' }} ./cmd/wa-mcp
+        run: go build -o whatsapp-mcp-test${{ runner.os == 'Windows' && '.exe' || '' }} .
       - name: Daemon starts and answers
         shell: bash
         run: |
-          export WA_MCP_DIR="$RUNNER_TEMP/wa mcp"
-          mkdir -p "$WA_MCP_DIR"
-          echo '{"listen":"127.0.0.1:47999"}' > "$WA_MCP_DIR/config.json"
-          BIN=./wa-mcp-test${{ runner.os == 'Windows' && '.exe' || '' }}
+          export WHATSAPP_MCP_DIR="$RUNNER_TEMP/wa mcp"
+          mkdir -p "$WHATSAPP_MCP_DIR"
+          echo '{"listen":"127.0.0.1:47999"}' > "$WHATSAPP_MCP_DIR/config.json"
+          BIN=./whatsapp-mcp-test${{ runner.os == 'Windows' && '.exe' || '' }}
           $BIN daemon > daemon.log 2>&1 &
           sleep 5
           $BIN status | tee status.txt

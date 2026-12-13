@@ -13,7 +13,7 @@ import (
 
 // macOS: a launchd user agent keeps the daemon running and restarts it.
 
-const agentLabel = "com.wa-mcp.daemon"
+const agentLabel = "com.whatsapp-mcp.daemon"
 
 func plistPath() string {
 	home, _ := os.UserHomeDir()
@@ -22,12 +22,12 @@ func plistPath() string {
 
 func logPath() string {
 	home, _ := os.UserHomeDir()
-	return filepath.Join(home, "Library", "Logs", "wa-mcp.log")
+	return filepath.Join(home, "Library", "Logs", "whatsapp-mcp.log")
 }
 
 func restartAgent() error {
 	if !agentInstalled() {
-		return errors.New("the background service isn't installed. Run: wa-mcp install")
+		return errors.New("the background service isn't installed. Run: whatsapp-mcp install")
 	}
 	out, err := exec.Command("launchctl", "kickstart", "-k", fmt.Sprintf("gui/%d/%s", os.Getuid(), agentLabel)).CombinedOutput()
 	if err != nil {
@@ -57,6 +57,7 @@ func startAgent() error {
 }
 
 func installAgent() error {
+	migrateLegacy()
 	exe, err := os.Executable()
 	if err != nil {
 		return err
@@ -94,4 +95,17 @@ func uninstallAgent() error {
 	}
 	fmt.Println("Background service removed. Your session and messages are still in", dataDir())
 	return nil
+}
+
+// removeLegacyAgent stops and removes the v1.0.0 service (com.wa-mcp.daemon).
+func removeLegacyAgent() {
+	const old = "com.wa-mcp.daemon"
+	home, _ := os.UserHomeDir()
+	plist := filepath.Join(home, "Library", "LaunchAgents", old+".plist")
+	if !exists(plist) {
+		return
+	}
+	exec.Command("launchctl", "bootout", fmt.Sprintf("gui/%d/%s", os.Getuid(), old)).Run()
+	os.Remove(plist)
+	fmt.Println("Removed the old wa-mcp background service.")
 }

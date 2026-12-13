@@ -30,7 +30,7 @@ func connectDaemon(ctx context.Context, cfg Config) (*mcp.ClientSession, error) 
 	if err != nil {
 		return nil, err
 	}
-	cl := mcp.NewClient(&mcp.Implementation{Name: "wa-mcp-stdio", Version: version}, nil)
+	cl := mcp.NewClient(&mcp.Implementation{Name: "whatsapp-mcp-stdio", Version: version}, nil)
 	cctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 	return cl.Connect(cctx, &mcp.StreamableClientTransport{
@@ -101,7 +101,7 @@ func runStdio(ctx context.Context, cfg Config) error {
 		proxy.AddTool(t, func(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 			res, err := call(ctx, name, req.Params.Arguments)
 			if err != nil {
-				r := text(fmt.Sprintf("Error: the WhatsApp background service isn't reachable (%v). Ask the user to run `wa-mcp status` / `wa-mcp install` in a terminal.", err))
+				r := text(fmt.Sprintf("Error: the WhatsApp background service isn't reachable (%v). Ask the user to run `whatsapp-mcp status` / `whatsapp-mcp install` in a terminal.", err))
 				r.IsError = true
 				return r, nil
 			}

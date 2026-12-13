@@ -52,7 +52,7 @@ func newCore(ctx context.Context, cfg Config) (*Core, error) {
 	// Identify honestly as a desktop companion and ask for full history,
 	// like WhatsApp Desktop does. A desktop companion gets a much fuller
 	// initial sync than a "web" one.
-	store.SetOSInfo("wa-mcp ("+osName()+")", [3]uint32{1, 0, 0})
+	store.SetOSInfo("whatsapp-mcp ("+osName()+")", [3]uint32{1, 0, 0})
 	store.DeviceProps.PlatformType = waCompanionReg.DeviceProps_DESKTOP.Enum()
 	store.DeviceProps.RequireFullSync = proto.Bool(true)
 	store.DeviceProps.HistorySyncConfig.FullSyncDaysLimit = proto.Uint32(3650)
@@ -116,7 +116,7 @@ func (c *Core) onEvent(evt any) {
 	case *events.StreamReplaced:
 		c.setState("disconnected", "another client took over this session; restart the daemon")
 	case *events.LoggedOut:
-		c.setState("logged_out", fmt.Sprintf("unlinked by phone (reason %v). Run: wa-mcp pair", e.Reason))
+		c.setState("logged_out", fmt.Sprintf("unlinked by phone (reason %v). Run: whatsapp-mcp pair", e.Reason))
 	case *events.TemporaryBan:
 		until := time.Now().Add(e.Expire)
 		c.mu.Lock()

@@ -5,10 +5,12 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"runtime"
 	"strings"
+	"time"
 )
 
 // Config holds the safety limits and local settings. It lives in
@@ -49,18 +51,49 @@ func defaultConfig() Config {
 }
 
 func dataDir() string {
-	if d := os.Getenv("WA_MCP_DIR"); d != "" {
+	if d := os.Getenv("WHATSAPP_MCP_DIR"); d != "" {
 		return d
 	}
-	// macOS: ~/Library/Application Support/wa-mcp
-	// Linux: ~/.config/wa-mcp (or $XDG_CONFIG_HOME/wa-mcp)
-	// Windows: %AppData%\wa-mcp
+	// macOS: ~/Library/Application Support/whatsapp-mcp
+	// Linux: ~/.config/whatsapp-mcp (or $XDG_CONFIG_HOME/whatsapp-mcp)
+	// Windows: %AppData%\whatsapp-mcp
+	dir := filepath.Join(configBase(), "whatsapp-mcp")
+	// Until `whatsapp-mcp install` moves it, keep using a folder left by
+	// v1.0.0, when the command was called wa-mcp.
+	if !exists(dir) && exists(legacyDataDir()) {
+		return legacyDataDir()
+	}
+	return dir
+}
+
+func configBase() string {
 	base, err := os.UserConfigDir()
 	if err != nil {
 		home, _ := os.UserHomeDir()
 		base = home
 	}
-	return filepath.Join(base, "wa-mcp")
+	return base
+}
+
+func legacyDataDir() string { return filepath.Join(configBase(), "wa-mcp") }
+
+func exists(p string) bool { _, err := os.Stat(p); return err == nil }
+
+// migrateLegacy moves a v1.0.0 install (named wa-mcp) to the new names:
+// it removes the old background service so it lets go of the session,
+// then renames the data folder. The WhatsApp link is kept: no re-pairing.
+func migrateLegacy() {
+	removeLegacyAgent()
+	if os.Getenv("WHATSAPP_MCP_DIR") != "" || dataDir() != legacyDataDir() {
+		return
+	}
+	newDir := filepath.Join(configBase(), "whatsapp-mcp")
+	time.Sleep(time.Second)
+	if err := os.Rename(legacyDataDir(), newDir); err != nil {
+		fmt.Printf("Couldn't move your data from %s to %s (%v). It keeps working from the old folder.\n", legacyDataDir(), newDir, err)
+		return
+	}
+	fmt.Printf("Moved your data from %s to %s.\n", legacyDataDir(), newDir)
 }
 
 func osName() string {

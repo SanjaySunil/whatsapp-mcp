@@ -51,7 +51,7 @@ func addTool[In any](s *mcp.Server, t *mcp.Tool, h mcp.ToolHandlerFor[In, any], 
 			}
 		}()
 		if t.Name != "whatsapp_status" && t.Name != "discard_draft" && (c.cli.Store.ID == nil || c.cli.Store.Contacts == nil) {
-			return fail(fmt.Errorf("WhatsApp isn't linked yet. Ask the user to run `wa-mcp pair` in a terminal"))
+			return fail(fmt.Errorf("WhatsApp isn't linked yet. Ask the user to run `whatsapp-mcp pair` in a terminal"))
 		}
 		return h(ctx, req, in)
 	})
@@ -256,7 +256,7 @@ func newServer(c *Core, cfg Config) *mcp.Server {
 			if id := c.cli.Store.ID; id != nil {
 				fmt.Fprintf(&b, "Linked as: +%s (%s)\n", id.User, c.cli.Store.PushName)
 			} else {
-				b.WriteString("Not linked. Run `wa-mcp pair` in a terminal.\n")
+				b.WriteString("Not linked. Run `whatsapp-mcp pair` in a terminal.\n")
 			}
 			c.mu.Lock()
 			fmt.Fprintf(&b, "Last activity: %s\nHistory sync chunks received: %d\n", c.lastEvent.Format(time.RFC3339), c.historyChunks)

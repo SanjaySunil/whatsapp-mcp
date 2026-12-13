@@ -12,14 +12,14 @@ body:
   - type: textarea
     id: status
     attributes:
-      label: Output of `wa-mcp status`
+      label: Output of `whatsapp-mcp status`
       description: Remove your phone number before posting.
       render: text
   - type: textarea
     id: log
     attributes:
       label: Relevant log lines
-      description: From ~/Library/Logs/wa-mcp.log. Remove phone numbers and message text.
+      description: From ~/Library/Logs/whatsapp-mcp.log. Remove phone numbers and message text.
       render: text
   - type: input
     id: env

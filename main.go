@@ -21,16 +21,16 @@ import (
 	"go.mau.fi/whatsmeow/types/events"
 )
 
-const usage = `wa-mcp — WhatsApp MCP server
+const usage = `whatsapp-mcp — WhatsApp MCP server
 
-  wa-mcp pair [--phone +15551234567]   link your WhatsApp (QR code, or a pairing code with --phone)
-  wa-mcp install                       run the background service at login
-  wa-mcp uninstall                     stop and remove the background service
-  wa-mcp restart                       restart the background service (after updating or changing config.json)
-  wa-mcp status                        show connection state
-  wa-mcp logout                        unlink this device from WhatsApp
-  wa-mcp daemon                        run the background service in the foreground
-  wa-mcp stdio                         MCP over stdio (what Claude launches)
+  whatsapp-mcp pair [--phone +15551234567]   link your WhatsApp (QR code, or a pairing code with --phone)
+  whatsapp-mcp install                       run the background service at login
+  whatsapp-mcp uninstall                     stop and remove the background service
+  whatsapp-mcp restart                       restart the background service (after updating or changing config.json)
+  whatsapp-mcp status                        show connection state
+  whatsapp-mcp logout                        unlink this device from WhatsApp
+  whatsapp-mcp daemon                        run the background service in the foreground
+  whatsapp-mcp stdio                         MCP over stdio (what Claude launches)
 `
 
 func main() {
@@ -93,7 +93,7 @@ func runDaemon(ctx context.Context, cfg Config) error {
 		return err
 	}
 	if c.cli.Store.ID == nil {
-		c.setState("logged_out", "not linked yet. Run: wa-mcp pair")
+		c.setState("logged_out", "not linked yet. Run: whatsapp-mcp pair")
 	} else {
 		c.setState("connecting", "")
 		if err := c.cli.Connect(); err != nil {
@@ -125,7 +125,7 @@ func runDaemon(ctx context.Context, cfg Config) error {
 		defer cancel()
 		httpSrv.Shutdown(sctx)
 	}()
-	log.Printf("wa-mcp %s listening on http://%s/mcp", version, cfg.Listen)
+	log.Printf("whatsapp-mcp %s listening on http://%s/mcp", version, cfg.Listen)
 	err = httpSrv.ListenAndServe()
 	c.cli.Disconnect()
 	if errors.Is(err, http.ErrServerClosed) {
@@ -176,7 +176,7 @@ func runPair(ctx context.Context, cfg Config, phone string) (err error) {
 	}
 	defer c.cli.Disconnect()
 	if c.cli.Store.ID != nil {
-		return fmt.Errorf("already linked as +%s. Run `wa-mcp logout` first to link a different account", c.cli.Store.ID.User)
+		return fmt.Errorf("already linked as +%s. Run `whatsapp-mcp logout` first to link a different account", c.cli.Store.ID.User)
 	}
 
 	paired := make(chan struct{})
@@ -236,7 +236,7 @@ func runPair(ctx context.Context, cfg Config, phone string) (err error) {
 	if wasRunning || agentInstalled() {
 		return startAgent()
 	}
-	fmt.Println("Next: run `wa-mcp install` to keep it connected in the background.")
+	fmt.Println("Next: run `whatsapp-mcp install` to keep it connected in the background.")
 	return nil
 }
 

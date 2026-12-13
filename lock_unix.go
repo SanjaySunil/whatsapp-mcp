@@ -21,6 +21,6 @@ func lock() (*os.File, error) {
 	return f, nil
 }
 
-var errLocked = errors.New("another wa-mcp process already holds the WhatsApp session (the background service?). Run `wa-mcp uninstall` first if you meant to replace it")
+var errLocked = errors.New("another whatsapp-mcp process already holds the WhatsApp session (the background service?). Run `whatsapp-mcp uninstall` first if you meant to replace it")
 
 func writePID() {}

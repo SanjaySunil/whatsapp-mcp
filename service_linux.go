@@ -13,7 +13,7 @@ import (
 
 // Linux: a systemd user service keeps the daemon running and restarts it.
 
-const unitName = "wa-mcp.service"
+const unitName = "whatsapp-mcp.service"
 
 func unitPath() string {
 	dir := os.Getenv("XDG_CONFIG_HOME")
@@ -24,7 +24,7 @@ func unitPath() string {
 	return filepath.Join(dir, "systemd", "user", unitName)
 }
 
-func logPath() string { return pathIn("wa-mcp.log") }
+func logPath() string { return pathIn("whatsapp-mcp.log") }
 
 func systemctl(args ...string) ([]byte, error) {
 	return exec.Command("systemctl", append([]string{"--user"}, args...)...).CombinedOutput()
@@ -49,7 +49,7 @@ func startAgent() error {
 
 func restartAgent() error {
 	if !agentInstalled() {
-		return errors.New("the background service isn't installed. Run: wa-mcp install")
+		return errors.New("the background service isn't installed. Run: whatsapp-mcp install")
 	}
 	if out, err := systemctl("restart", unitName); err != nil {
 		return fmt.Errorf("systemctl --user restart: %v %s", err, out)
@@ -59,8 +59,9 @@ func restartAgent() error {
 }
 
 func installAgent() error {
+	migrateLegacy()
 	if _, err := exec.LookPath("systemctl"); err != nil {
-		return errors.New("systemd isn't available here. Run `wa-mcp daemon` yourself (for example under your own process manager)")
+		return errors.New("systemd isn't available here. Run `whatsapp-mcp daemon` yourself (for example under your own process manager)")
 	}
 	exe, err := os.Executable()
 	if err != nil {
@@ -69,7 +70,7 @@ func installAgent() error {
 	exe, _ = filepath.EvalSymlinks(exe)
 	q := func(s string) string { return `"` + strings.ReplaceAll(s, `"`, `\"`) + `"` }
 	unit := fmt.Sprintf(`[Unit]
-Description=wa-mcp WhatsApp MCP server
+Description=whatsapp-mcp WhatsApp MCP server
 After=network-online.target
 Wants=network-online.target
 
@@ -111,4 +112,16 @@ func uninstallAgent() error {
 	systemctl("daemon-reload")
 	fmt.Println("Background service removed. Your session and messages are still in", dataDir())
 	return nil
+}
+
+// removeLegacyAgent stops and removes the v1.0.0 service (wa-mcp.service).
+func removeLegacyAgent() {
+	old := filepath.Join(filepath.Dir(unitPath()), "wa-mcp.service")
+	if !exists(old) {
+		return
+	}
+	systemctl("disable", "--now", "wa-mcp.service")
+	os.Remove(old)
+	systemctl("daemon-reload")
+	fmt.Println("Removed the old wa-mcp background service.")
 }
