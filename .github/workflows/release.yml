@@ -1,0 +1,31 @@
+name: Release
+
+# Push a tag like v1.0.0 to build a universal macOS binary and publish a release.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Build universal binary
+        env:
+          CGO_ENABLED: '1'
+        run: |
+          GOARCH=arm64 go build -trimpath -ldflags "-s -w" -o wa-mcp-arm64 .
+          GOARCH=amd64 CC="clang -arch x86_64" go build -trimpath -ldflags "-s -w" -o wa-mcp-amd64 .
+          lipo -create -output wa-mcp-macos wa-mcp-arm64 wa-mcp-amd64
+          codesign --force --sign - wa-mcp-macos
+          shasum -a 256 wa-mcp-macos > wa-mcp-macos.sha256
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" wa-mcp-macos wa-mcp-macos.sha256 --title "$GITHUB_REF_NAME" --generate-notes

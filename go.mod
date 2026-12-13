@@ -1,4 +1,4 @@
-module github.com/SanjaySunil/wa-mcp
+module github.com/SanjaySunil/whatsapp-mcp
 
 go 1.27.4
 

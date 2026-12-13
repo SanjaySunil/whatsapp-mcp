@@ -1,0 +1,28 @@
+name: Bug report
+description: Something isn't working
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: textarea
+    id: status
+    attributes:
+      label: Output of `wa-mcp status`
+      description: Remove your phone number before posting.
+      render: text
+  - type: textarea
+    id: log
+    attributes:
+      label: Relevant log lines
+      description: From ~/Library/Logs/wa-mcp.log. Remove phone numbers and message text.
+      render: text
+  - type: input
+    id: env
+    attributes:
+      label: macOS version, Mac type, and AI app
+      placeholder: macOS 26.1, M3, Claude Desktop
